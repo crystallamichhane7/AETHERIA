@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AETHERIA // Cyber-Zen Gravity Sandbox</title>
+    <!-- Tailwind CSS for crisp glassmorphic layout & responsive utility styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono for sleek futuristic typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Custom base resets and Cyber-Zen visual refinements */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #030508;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #e2e8f0;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Fullscreen Canvas */
+        #sandbox-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            touch-action: none; /* Prevent default mobile scrolling/zooming on canvas */
+        }
+
+        /* Glassmorphic Dock & Panels */
+        .glass-panel {
+            background: rgba(10, 14, 24, 0.62);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        /* Custom Range Sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent-color, #38bdf8);
+            box-shadow: 0 0 12px var(--accent-color, #38bdf8);
+            cursor: pointer;
+            transition: transform 0.15s ease, background-color 0.2s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border: none;
+            border-radius: 50%;
+            background: var(--accent-color, #38bdf8);
+            box-shadow: 0 0 12px var(--accent-color, #38bdf8);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        /* Mode button active glow */
+        .mode-btn.active {
+            background: rgba(255, 255, 255, 0.14);
+            border-color: var(--accent-color, #38bdf8);
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+        }
+
+        /* Palette swatch ring */
+        .palette-btn.active {
+            transform: scale(1.15);
+            box-shadow: 0 0 0 2px #030508, 0 0 0 4px var(--accent-color, #38bdf8);
+        }
+
+        /* Subtle breathing animation for audio indicator */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.7; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.08); }
+        }
+        .audio-active-dot {
+            animation: pulseGlow 2.4s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Interactive Simulation Canvas -->
+    <canvas id="sandbox-canvas"></canvas>
+
+    <!-- Top Header HUD: Minimalist Brand, Telemetry & Prominent Audio Toggle -->
+    <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none p-4 sm:p-6 flex items-start justify-between gap-4">
+        <!-- Brand & Live Telemetry -->
+        <div class="glass-panel pointer-events-auto rounded-2xl px-4 py-3 flex flex-col gap-1 transition-all duration-300">
+            <div class="flex items-center gap-2.5">
+                <span id="brand-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+                <h1 class="text-sm sm:text-base font-semibold tracking-[0.2em] uppercase text-white">AETHERIA</h1>
+                <span class="hidden sm:inline-block text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-white/5 text-slate-400 border border-white/10">ZEN SYNTH v2.6</span>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-mono-tech text-slate-400">
+                <span id="fps-counter">60 FPS</span>
+                <span class="text-white/20">•</span>
+                <span id="particle-counter">180 NODES</span>
+                <span class="text-white/20 hidden md:inline">•</span>
+                <span id="constellation-counter" class="hidden md:inline">0 WELLS</span>
+            </div>
+        </div>
+
+        <!-- Right Controls: Audio Toggle & Clear Action -->
+        <div class="flex items-center gap-2.5 pointer-events-auto">
+            <!-- Clear Constellations / Reset Button -->
+            <button id="clear-wells-btn" title="Clear All Gravity Wells & Constellations"
+                class="glass-panel hover:bg-white/10 active:scale-95 text-slate-300 hover:text-white rounded-2xl px-3.5 py-3 text-xs font-medium tracking-wider uppercase transition-all flex items-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4 opacity-80" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span class="hidden sm:inline">Purge Wells</span>
+            </button>
+
+            <!-- Prominent Ambient Synth Mute/Unmute Toggle -->
+            <button id="audio-toggle-btn"
+                class="glass-panel hover:bg-white/10 active:scale-95 rounded-2xl px-4 py-3 text-xs font-semibold tracking-wider uppercase transition-all flex items-center gap-2.5 cursor-pointer border border-sky-400/30">
+                <span id="audio-status-indicator" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <svg id="icon-sound-off" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                </svg>
+                <svg id="icon-sound-on" class="w-4 h-4 text-sky-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+                <span id="audio-label" class="text-slate-200">Synth Muted</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Subtle Contextual Gesture Hint (Fades gently or stays discreet) -->
+    <div id="gesture-hint" class="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center px-4 transition-opacity duration-700">
+        <p class="text-[11px] sm:text-xs font-mono-tech tracking-widest uppercase text-slate-400/80 bg-black/30 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/5">
+            Drag to bend gravity • Double-click to anchor constellation • Right-click to repel
+        </p>
+    </div>
+
+    <!-- Floating Glassmorphic Control Dock (Bottom) -->
+    <aside class="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl pointer-events-none">
+        <div class="glass-panel pointer-events-auto rounded-3xl p-4 sm:p-5 transition-all duration-300">
+            
+            <!-- Dock Header Bar (Collapsible on mobile/desktop for pure Zen viewing) -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-white/10">
+                <!-- Field Interaction Modes -->
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap" role="group" aria-label="Physics Modes">
+                    <span class="text-[10px] font-mono-tech uppercase tracking-widest text-slate-400 mr-1 hidden sm:inline">Field:</span>
+                    <button data-mode="attract" class="mode-btn active px-3 py-1.5 rounded-xl text-xs font-medium border border-white/10 text-slate-300 hover:text-white transition-all cursor-pointer">
+                        Attract
+                    </button>
+                    <button data-mode="repel" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-medium border border-white/10 text-slate-300 hover:text-white transition-all cursor-pointer">
+                        Repel
+                    </button>
+                    <button data-mode="orbit" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-medium border border-white/10 text-slate-300 hover:text-white transition-all cursor-pointer">
+                        Orbit
+                    </button>
+                    <button data-mode="vortex" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-medium border border-white/10 text-slate-300 hover:text-white transition-all cursor-pointer">
+                        Vortex
+                    </button>
+                </div>
+
+                <!-- Color Palette Presets & Collapse Toggle -->
+                <div class="flex items-center gap-3 ml-auto">
+                    <span class="text-[10px] font-mono-tech uppercase tracking-widest text-slate-400 hidden md:inline">Spectrum:</span>
+                    <div class="flex items-center gap-2.5" role="group" aria-label="Color Palettes">
+                        <button data-palette="cobalt" title="Cyber Cobalt"
+                            class="palette-btn active w-5 h-5 rounded-full cursor-pointer transition-transform"
+                            style="background: linear-gradient(135deg, #38bdf8, #818cf8);"></button>
+                        <button data-palette="solar" title="Solar Gold"
+                            class="palette-btn w-5 h-5 rounded-full cursor-pointer transition-transform"
+                            style="background: linear-gradient(135deg, #fbbf24, #f97316);"></button>
+                        <button data-palette="emerald" title="Emerald Matrix"
+                            class="palette-btn w-5 h-5 rounded-full cursor-pointer transition-transform"
+                            style="background: linear-gradient(135deg, #34d399, #06b6d4);"></button>
+                        <button data-palette="monochrome" title="Zen Monochrome"
+                            class="palette-btn w-5 h-5 rounded-full cursor-pointer transition-transform"
+                            style="background: linear-gradient(135deg, #f8fafc, #64748b);"></button>
+                    </div>
+
+                    <button id="toggle-dock-btn" title="Minimize Controls"
+                        class="ml-2 p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 transition-colors cursor-pointer">
+                        <svg id="dock-chevron" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sliders Grid -->
+            <div id="dock-sliders-body" class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 transition-all duration-300 overflow-hidden">
+                <!-- Gravity Strength Slider -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="slider-gravity" class="text-slate-300 font-medium">Gravity Flux</label>
+                        <span id="val-gravity" class="font-mono-tech text-[11px] text-slate-400">1.20x</span>
+                    </div>
+                    <input type="range" id="slider-gravity" min="0.1" max="3.5" step="0.05" value="1.2">
+                </div>
+
+                <!-- Particle Count Slider -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="slider-count" class="text-slate-300 font-medium">Particle Density</label>
+                        <span id="val-count" class="font-mono-tech text-[11px] text-slate-400">180</span>
+                    </div>
+                    <input type="range" id="slider-count" min="40" max="420" step="10" value="180">
+                </div>
+
+                <!-- Trail Persistence Slider -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="slider-trails" class="text-slate-300 font-medium">Trail Persistence</label>
+                        <span id="val-trails" class="font-mono-tech text-[11px] text-slate-400">84%</span>
+                    </div>
+                    <input type="range" id="slider-trails" min="0.03" max="0.45" step="0.01" value="0.16">
+                </div>
+            </div>
+
+        </div>
+    </aside>
+
+    <script>
+        /**
+         * AETHERIA // Cyber-Zen Gravity Particle Sandbox & Generative Audio-Visual Synthesizer
+         * Self-contained architecture featuring:
+         * 1. Real-time N-body & cursor/anchor vector field physics (Attract, Repel, Orbit, Vortex)
+         * 2. Geometric Constellation anchors with harmonic resonance rings & connecting sacred-geometry lines
+         * 3. Procedural Web Audio API Pentatonic Synthesizer with stereo reverb delay & warm ambient drone
+         */
+
+        (() => {
+            'use strict';
+
+            // =========================================================================
+            // 1. CONFIGURATION & COLOR PALETTES
+            // =========================================================================
+            const PALETTES = {
+                cobalt: {
+                    name: 'Cyber Cobalt',
+                    accent: '#38bdf8',
+                    bgFade: '3, 6, 14',
+                    colors: ['#38bdf8', '#818cf8', '#22d3ee', '#c084fc', '#e0f2fe'],
+                    constellationStroke: 'rgba(56, 189, 248, 0.28)',
+                    nodeGlow: 'rgba(56, 189, 248, 0.45)'
+                },
+                solar: {
+                    name: 'Solar Gold',
+                    accent: '#fbbf24',
+                    bgFade: '10, 6, 3',
+                    colors: ['#fbbf24', '#f97316', '#f43f5e', '#fde047', '#fed7aa'],
+                    constellationStroke: 'rgba(251, 191, 36, 0.28)',
+                    nodeGlow: 'rgba(249, 115, 22, 0.45)'
+                },
+                emerald: {
+                    name: 'Emerald Matrix',
+                    accent: '#34d399',
+                    bgFade: '3, 10, 8',
+                    colors: ['#34d399', '#10b981', '#06b6d4', '#a7f3d0', '#2dd4bf'],
+                    constellationStroke: 'rgba(52, 211, 153, 0.28)',
+                    nodeGlow: 'rgba(16, 185, 129, 0.45)'
+                },
+                monochrome: {
+                    name: 'Monochrome',
+                    accent: '#f8fafc',
+                    bgFade: '6, 6, 8',
+                    colors: ['#f8fafc', '#cbd5e1', '#94a3b8', '#e2e8f0', '#64748b'],
+                    constellationStroke: 'rgba(226, 232, 240, 0.24)',
+                    nodeGlow: 'rgba(248, 250, 252, 0.35)'
+                }
+            };
+
+            // Simulation State
+            const state = {
+                gravity: 1.2,
+                particleCount: 180,
+                trailFade: 0.16, // Lower alpha = longer persistence
+                mode: 'attract', // 'attract' | 'repel' | 'orbit' | 'vortex'
+                paletteKey: 'cobalt',
+                width: window.innerWidth,
+                height: window.innerHeight,
+                dpr: Math.min(window.devicePixelRatio || 1, 2),
+                pointer: {
+                    active: false,
+                    x: window.innerWidth / 2,
+                    y: window.innerHeight / 2,
+                    isRightClick: false
+                }
+            };
+
+            // =========================================================================
+            // 2. PROCEDURAL WEB AUDIO API PENTATONIC SYNTHESIZER
+            // =========================================================================
+            class ZenAudioEngine {
+                constructor() {
+                    this.ctx = null;
+                    this.isMuted = true;
+                    this.masterGain = null;
+                    this.delayNode = null;
+                    this.feedbackGain = null;
+                    this.droneOsc1 = null;
+                    this.droneOsc2 = null;
+                    this.droneGain = null;
+                    this.lastChimeTime = 0;
+
+                    // D Major / B Minor Pentatonic frequencies across 3 octaves (Hz)
+                    // Soothing, ethereal harmonic intervals that never clash
+                    this.scale = [
+                        146.83, 164.81, 185.00, 220.00, 246.94, // D3, E3, F#3, A3, B3
+                        293.66, 329.63, 369.99, 440.00, 493.88, // D4, E4, F#4, A4, B4
+                        587.33, 659.25, 739.99, 880.00, 987.77  // D5, E5, F#5, A5, B5
+                    ];
+                }
+
+                init() {
+                    if (this.ctx) return;
+                    try {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        this.ctx = new AudioCtx();
+
+                        // Master Output Gain
+                        this.masterGain = this.ctx.createGain();
+                        this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+
+                        // Stereo-like Cosmic Delay / Echo Network
+                        this.delayNode = this.ctx.createDelay(2.0);
+                        this.delayNode.delayTime.setValueAtTime(0.38, this.ctx.currentTime);
+
+                        this.feedbackGain = this.ctx.createGain();
+                        this.feedbackGain.gain.setValueAtTime(0.42, this.ctx.currentTime);
+
+                        const delayFilter = this.ctx.createBiquadFilter();
+                        delayFilter.type = 'lowpass';
+                        delayFilter.frequency.setValueAtTime(1800, this.ctx.currentTime);
+
+                        // Routing: delay -> filter -> feedback -> delay & master
+                        this.delayNode.connect(delayFilter);
+                        delayFilter.connect(this.feedbackGain);
+                        this.feedbackGain.connect(this.delayNode);
+                        delayFilter.connect(this.masterGain);
+
+                        this.masterGain.connect(this.ctx.destination);
+
+                        // Subtle Warm Ambient Zen Pad Drone
+                        this.startAmbientDrone();
+                    } catch (err) {
+                        console.warn('Web Audio API unavailable:', err);
+                    }
+                }
+
+                startAmbientDrone() {
+                    if (!this.ctx) return;
+                    const now = this.ctx.currentTime;
+
+                    this.droneGain = this.ctx.createGain();
+                    this.droneGain.gain.setValueAtTime(0.045, now);
+
+                    const droneFilter = this.ctx.createBiquadFilter();
+                    droneFilter.type = 'lowpass';
+                    droneFilter.frequency.setValueAtTime(240, now);
+
+                    // Root D2 (73.42 Hz) + Fifth A2 (110.00 Hz)
+                    this.droneOsc1 = this.ctx.createOscillator();
+                    this.droneOsc1.type = 'sine';
+                    this.droneOsc1.frequency.setValueAtTime(73.42, now);
+
+                    this.droneOsc2 = this.ctx.createOscillator();
+                    this.droneOsc2.type = 'triangle';
+                    this.droneOsc2.frequency.setValueAtTime(110.00, now);
+
+                    this.droneOsc1.connect(droneFilter);
+                    this.droneOsc2.connect(droneFilter);
+                    droneFilter.connect(this.droneGain);
+                    this.droneGain.connect(this.masterGain);
+
+                    this.droneOsc1.start(now);
+                    this.droneOsc2.start(now);
+                }
+
+                toggleMute() {
+                    if (!this.ctx) {
+                        this.init();
+                    }
+                    if (!this.ctx) return false;
+
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+
+                    this.isMuted = !this.isMuted;
+                    const now = this.ctx.currentTime;
+
+                    if (this.isMuted) {
+                        this.masterGain.gain.cancelScheduledValues(now);
+                        this.masterGain.gain.setTargetAtTime(0.0001, now, 0.12);
+                    } else {
+                        this.masterGain.gain.cancelScheduledValues(now);
+                        this.masterGain.gain.setTargetAtTime(0.65, now, 0.2);
+                        // Play a welcoming harmonic chord bloom
+                        this.playChime(0.8, 5);
+                        setTimeout(() => this.playChime(0.6, 7), 110);
+                        setTimeout(() => this.playChime(0.7, 9), 220);
+                    }
+                    return !this.isMuted;
+                }
+
+                /**
+                 * Trigger a delicate pentatonic chime note
+                 * @param {number} velocity Normalized energy (0.1 to 1.0)
+                 * @param {number|null} noteIndex Optional scale index override
+                 */
+                playChime(velocity = 0.5, noteIndex = null) {
+                    if (this.isMuted || !this.ctx || this.ctx.state !== 'running') return;
+
+                    const now = this.ctx.currentTime;
+                    // Rate-limit overlapping chimes for serene clarity (max ~14 notes/sec)
+                    if (now - this.lastChimeTime < 0.068 && noteIndex === null) return;
+                    this.lastChimeTime = now;
+
+                    const idx = noteIndex !== null
+                        ? noteIndex % this.scale.length
+                        : Math.floor(Math.random() * this.scale.length);
+                    const freq = this.scale[idx];
+
+                    const osc = this.ctx.createOscillator();
+                    const overtone = this.ctx.createOscillator();
+                    const env = this.ctx.createGain();
+
+                    // Pure sine fundamental + delicate octave harmonic shimmer
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+
+                    overtone.type = 'sine';
+                    overtone.frequency.setValueAtTime(freq * 2, now);
+
+                    const overtoneGain = this.ctx.createGain();
+                    overtoneGain.gain.setValueAtTime(0.12, now);
+
+                    const peakGain = Math.min(0.18, Math.max(0.03, velocity * 0.15));
+                    const decayTime = 1.1 + Math.random() * 0.9;
+
+                    // Bell-like envelope: soft attack, silky exponential release
+                    env.gain.setValueAtTime(0.0001, now);
+                    env.gain.linearRampToValueAtTime(peakGain, now + 0.015);
+                    env.gain.exponentialRampToValueAtTime(0.0001, now + decayTime);
+
+                    osc.connect(env);
+                    overtone.connect(overtoneGain);
+                    overtoneGain.connect(env);
+
+                    // Send to dry master and ambient delay
+                    env.connect(this.masterGain);
+                    env.connect(this.delayNode);
+
+                    osc.start(now);
+                    overtone.start(now);
+                    osc.stop(now + decayTime + 0.05);
+                    overtone.stop(now + decayTime + 0.05);
+                }
+            }
+
+            const synth = new ZenAudioEngine();
+
+            // =========================================================================
+            // 3. ENTITIES: PARTICLES & CONSTELLATION ANCHOR NODES
+            // =========================================================================
+            class Particle {
+                constructor(x, y, palette) {
+                    this.x = x !== undefined ? x : Math.random() * state.width;
+                    this.y = y !== undefined ? y : Math.random() * state.height;
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 0.4 + Math.random() * 1.4;
+                    this.vx = Math.cos(angle) * speed;
+                    this.vy = Math.sin(angle) * speed;
+                    this.prevX = this.x;
+                    this.prevY = this.y;
+                    this.radius = 1.4 + Math.random() * 2.1;
+                    this.mass = 0.8 + this.radius * 0.5;
+                    this.colorIndex = Math.floor(Math.random() * palette.colors.length);
+                    this.color = palette.colors[this.colorIndex];
+                    this.energy = 0; // Glows brighter when accelerated near wells
+                    this.nodeCooldown = 0;
+                }
+
+                updatePalette(palette) {
+                    this.color = palette.colors[this.colorIndex % palette.colors.length];
+                }
+
+                update(wells) {
+                    this.prevX = this.x;
+                    this.prevY = this.y;
+
+                    if (this.nodeCooldown > 0) this.nodeCooldown--;
+
+                    let ax = 0;
+                    let ay = 0;
+
+                    // 1. Apply forces from active pointer/cursor interaction
+                    if (state.pointer.active) {
+                        const dx = state.pointer.x - this.x;
+                        const dy = state.pointer.y - this.y;
+                        const distSq = dx * dx + dy * dy;
+                        const dist = Math.sqrt(distSq) || 1;
+                        const effectiveMode = state.pointer.isRightClick ? 'repel' : state.mode;
+
+                        if (dist < 480) {
+                            const force = (state.gravity * 160) / Math.max(distSq, 650);
+                            const nx = dx / dist;
+                            const ny = dy / dist;
+
+                            if (effectiveMode === 'attract') {
+                                ax += nx * force;
+                                ay += ny * force;
+                            } else if (effectiveMode === 'repel') {
+                                ax -= nx * force * 1.45;
+                                ay -= ny * force * 1.45;
+                            } else if (effectiveMode === 'orbit') {
+                                // Balanced radial pull + strong tangential swirl
+                                ax += nx * force * 0.55 - ny * force * 0.95;
+                                ay += ny * force * 0.55 + nx * force * 0.95;
+                            } else if (effectiveMode === 'vortex') {
+                                // Intense inward spiral
+                                ax += nx * force * 0.85 - ny * force * 1.35;
+                                ay += ny * force * 0.85 + nx * force * 1.35;
+                            }
+                        }
+                    }
+
+                    // 2. Apply forces from persistent Constellation Anchor Wells
+                    for (let i = 0; i < wells.length; i++) {
+                        const well = wells[i];
+                        const dx = well.x - this.x;
+                        const dy = well.y - this.y;
+                        const distSq = dx * dx + dy * dy;
+                        const dist = Math.sqrt(distSq) || 1;
+
+                        if (dist < 380) {
+                            const force = (state.gravity * well.strength * 95) / Math.max(distSq, 500);
+                            const nx = dx / dist;
+                            const ny = dy / dist;
+
+                            if (well.polarity === 'repel') {
+                                ax -= nx * force * 1.2;
+                                ay -= ny * force * 1.2;
+                            } else {
+                                // Gentle orbital harmonic pull around constellation nodes
+                                ax += nx * force * 0.72 - ny * force * 0.58 * well.spinDir;
+                                ay += ny * force * 0.72 + nx * force * 0.58 * well.spinDir;
+                            }
+
+                            // Trigger pentatonic harmonic chime when particle enters node core
+                            if (dist < well.radius + 8 && this.nodeCooldown === 0) {
+                                this.nodeCooldown = 55;
+                                well.pulse = 1.0;
+                                const speed = Math.hypot(this.vx, this.vy);
+                                synth.playChime(Math.min(1, speed / 7), well.noteIndex);
+                            }
+                        }
+                    }
+
+                    // Integrate velocity with subtle cosmic drag for Zen stability
+                    this.vx = (this.vx + ax) * 0.988;
+                    this.vy = (this.vy + ay) * 0.988;
+
+                    // Clamp max velocity to prevent numerical explosions
+                    const speed = Math.hypot(this.vx, this.vy);
+                    const maxSpeed = 11.5;
+                    if (speed > maxSpeed) {
+                        this.vx = (this.vx / speed) * maxSpeed;
+                        this.vy = (this.vy / speed) * maxSpeed;
+                    }
+
+                    this.energy = Math.min(1, speed / 6.5);
+
+                    this.x += this.vx;
+                    this.y += this.vy;
+
+                    // Seamless toroidal wrap-around at viewport boundaries
+                    const margin = 12;
+                    if (this.x < -margin) {
+                        this.x = state.width + margin;
+                        this.prevX = this.x;
+                    } else if (this.x > state.width + margin) {
+                        this.x = -margin;
+                        this.prevX = this.x;
+                    }
+
+                    if (this.y < -margin) {
+                        this.y = state.height + margin;
+                        this.prevY = this.y;
+                    } else if (this.y > state.height + margin) {
+                        this.y = -margin;
+                        this.prevY = this.y;
+                    }
+                }
+
+                draw(ctx) {
+                    ctx.beginPath();
+                    ctx.moveTo(this.prevX, this.prevY);
+                    ctx.lineTo(this.x, this.y);
+                    ctx.strokeStyle = this.color;
+                    ctx.lineWidth = this.radius * (1 + this.energy * 0.65);
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+
+                    // Luminous core highlight for fast-moving particles
+                    if (this.energy > 0.35) {
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.radius * 0.85, 0, Math.PI * 2);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fill();
+                    }
+                }
+            }
+
+            class ConstellationWell {
+                constructor(x, y, groupId, noteIndex, polarity = 'attract') {
+                    this.x = x;
+                    this.y = y;
+                    this.groupId = groupId;
+                    this.noteIndex = noteIndex;
+                    this.polarity = polarity;
+                    this.strength = 1.15;
+                    this.radius = 6;
+                    this.pulse = 1.0;
+                    this.phase = Math.random() * Math.PI * 2;
+                    this.spinDir = Math.random() > 0.5 ? 1 : -1;
+                }
+
+                update() {
+                    this.phase += 0.035;
+                    if (this.pulse > 0) {
+                        this.pulse = Math.max(0, this.pulse - 0.03);
+                    }
+                }
+
+                draw(ctx, palette) {
+                    const breathe = Math.sin(this.phase) * 2.5;
+                    const outerRadius = 16 + breathe + this.pulse * 18;
+
+                    // Outer harmonic resonance ring
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, outerRadius, 0, Math.PI * 2);
+                    ctx.strokeStyle = palette.accent;
+                    ctx.globalAlpha = 0.25 + this.pulse * 0.55;
+                    ctx.lineWidth = 1.2 + this.pulse * 1.5;
+                    ctx.stroke();
+
+                    // Inner geometric diamond/hexagon halo
+                    ctx.save();
+                    ctx.translate(this.x, this.y);
+                    ctx.rotate(this.phase * 0.5);
+                    ctx.beginPath();
+                    const sides = 4;
+                    const r = 9 + this.pulse * 4;
+                    for (let i = 0; i <= sides; i++) {
+                        const theta = (i * Math.PI * 2) / sides;
+                        const px = Math.cos(theta) * r;
+                        const py = Math.sin(theta) * r;
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.globalAlpha = 0.45 + this.pulse * 0.4;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // Core Star Point
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 3.2 + this.pulse * 2, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.globalAlpha = 0.95;
+                    ctx.fill();
+
+                    ctx.globalAlpha = 1.0;
+                }
+            }
+
+            // =========================================================================
+            // 4. CANVAS ENGINE, COLLISIONS & RENDER LOOP
+            // =========================================================================
+            const canvas = document.getElementById('sandbox-canvas');
+            const ctx = canvas.getContext('2d', { alpha: false });
+
+            let particles = [];
+            let wells = [];
+            let constellationGroupCounter = 0;
+
+            function resizeCanvas() {
+                state.width = window.innerWidth;
+                state.height = window.innerHeight;
+                state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                canvas.width = Math.floor(state.width * state.dpr);
+                canvas.height = Math.floor(state.height * state.dpr);
+                ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+                // Clean dark background initialization
+                const palette = PALETTES[state.paletteKey];
+                ctx.fillStyle = `rgb(${palette.bgFade})`;
+                ctx.fillRect(0, 0, state.width, state.height);
+            }
+
+            function syncParticleCount(targetCount) {
+                const palette = PALETTES[state.paletteKey];
+                while (particles.length < targetCount) {
+                    particles.push(new Particle(undefined, undefined, palette));
+                }
+                if (particles.length > targetCount) {
+                    particles.length = targetCount;
+                }
+                document.getElementById('particle-counter').textContent = `${particles.length} NODES`;
+            }
+
+            /**
+             * Spawns a sacred-geometry constellation of interconnected gravity nodes on double-click
+             */
+            function spawnConstellation(cx, cy) {
+                const groupId = ++constellationGroupCounter;
+                // Cap maximum wells to keep physics buttery smooth at 60fps
+                if (wells.length > 21) {
+                    wells.splice(0, 3);
+                }
+
+                // Choose geometric formation: Triangle (3), Diamond (4), or Pentagon (5)
+                const vertices = 3 + Math.floor(Math.random() * 3);
+                const radius = 48 + Math.random() * 38;
+                const baseAngle = Math.random() * Math.PI * 2;
+                const baseNote = Math.floor(Math.random() * 10);
+
+                for (let i = 0; i < vertices; i++) {
+                    const angle = baseAngle + (i * Math.PI * 2) / vertices;
+                    const nx = cx + Math.cos(angle) * radius;
+                    const ny = cy + Math.sin(angle) * radius;
+                    const well = new ConstellationWell(nx, ny, groupId, baseNote + i * 2, 'attract');
+                    wells.push(well);
+                    // Play arpeggiated harmonic chime on creation
+                    setTimeout(() => synth.playChime(0.65, baseNote + i * 2), i * 65);
+                }
+
+                // Burst a few luminous particles at the constellation center
+                const palette = PALETTES[state.paletteKey];
+                for (let i = 0; i < 6; i++) {
+                    if (particles.length < 450) {
+                        particles.push(new Particle(cx, cy, palette));
+                    }
+                }
+                updateTelemetryLabels();
+            }
+
+            function updateTelemetryLabels() {
+                document.getElementById('particle-counter').textContent = `${particles.length} NODES`;
+                document.getElementById('constellation-counter').textContent = `${wells.length} WELLS`;
+            }
+
+            /**
+             * Subtle spatial particle collision check for harmonic chimes & elastic deflection
+             */
+            function handleHarmonicCollisions() {
+                const len = particles.length;
+                // Check a clean subset stride so O(n^2) stays ultra-light even at 420 particles
+                const step = len > 240 ? 2 : 1;
+                for (let i = 0; i < len; i += step) {
+                    const p1 = particles[i];
+                    for (let j = i + 1; j < len; j += step) {
+                        const p2 = particles[j];
+                        const dx = p2.x - p1.x;
+                        const dy = p2.y - p1.y;
+                        const distSq = dx * dx + dy * dy;
+                        const minDist = p1.radius + p2.radius + 3;
+
+                        if (distSq > 0.01 && distSq < minDist * minDist) {
+                            const dist = Math.sqrt(distSq);
+                            const nx = dx / dist;
+                            const ny = dy / dist;
+
+                            // Relative velocity along normal
+                            const dvx = p2.vx - p1.vx;
+                            const dvy = p2.vy - p1.vy;
+                            const relVel = dvx * nx + dvy * ny;
+
+                            if (relVel < 0) {
+                                const impulse = (1.6 * relVel) / (p1.mass + p2.mass);
+                                p1.vx += impulse * p2.mass * nx;
+                                p1.vy += impulse * p2.mass * ny;
+                                p2.vx -= impulse * p1.mass * nx;
+                                p2.vy -= impulse * p1.mass * ny;
+
+                                // High-energy collisions spark a soft pentatonic chime
+                                if (Math.abs(relVel) > 2.6) {
+                                    synth.playChime(Math.min(1, Math.abs(relVel) / 8));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            function drawConstellationGeometry(palette) {
+                if (wells.length === 0) return;
+
+                // Connect nodes belonging to the same constellation group + nearby resonant nodes
+                ctx.save();
+                ctx.strokeStyle = palette.constellationStroke;
+                ctx.lineWidth = 1;
+
+                for (let i = 0; i < wells.length; i++) {
+                    for (let j = i + 1; j < wells.length; j++) {
+                        const w1 = wells[i];
+                        const w2 = wells[j];
+                        const dist = Math.hypot(w2.x - w1.x, w2.y - w1.y);
+
+                        if (w1.groupId === w2.groupId || dist < 135) {
+                            ctx.beginPath();
+                            ctx.moveTo(w1.x, w1.y);
+                            ctx.lineTo(w2.x, w2.y);
+                            ctx.stroke();
+                        }
+                    }
+                }
+                ctx.restore();
+
+                for (let i = 0; i < wells.length; i++) {
+                    wells[i].update();
+                    wells[i].draw(ctx, palette);
+                }
+            }
+
+            function drawActivePointerField(palette) {
+                if (!state.pointer.active) return;
+
+                const { x, y, isRightClick } = state.pointer;
+                const activeMode = isRightClick ? 'repel' : state.mode;
+                const time = performance.now() * 0.003;
+
+                ctx.save();
+                // Radial field aura
+                const grad = ctx.createRadialGradient(x, y, 4, x, y, 130);
+                grad.addColorStop(0, palette.nodeGlow);
+                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(x, y, 130, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Animated mode-specific reticle ring
+                ctx.strokeStyle = palette.accent;
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash(activeMode === 'orbit' || activeMode === 'vortex' ? [8, 6] : []);
+                ctx.beginPath();
+                const r = activeMode === 'repel'
+                    ? 26 + Math.sin(time * 3) * 6
+                    : 24 - Math.sin(time * 2.5) * 4;
+                ctx.arc(x, y, Math.max(10, r), time, time + Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // FPS Tracking
+            let frameCount = 0;
+            let lastFpsUpdate = performance.now();
+            const fpsEl = document.getElementById('fps-counter');
+
+            function animate(now) {
+                requestAnimationFrame(animate);
+
+                // FPS calculation every 500ms
+                frameCount++;
+                if (now - lastFpsUpdate >= 500) {
+                    const fps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
+                    fpsEl.textContent = `${fps} FPS`;
+                    frameCount = 0;
+                    lastFpsUpdate = now;
+                }
+
+                const palette = PALETTES[state.paletteKey];
+
+                // Translucent trail fade overlay
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.fillStyle = `rgba(${palette.bgFade}, ${state.trailFade})`;
+                ctx.fillRect(0, 0, state.width, state.height);
+
+                // Additive glow blending for luminous cyber-zen trails
+                ctx.globalCompositeOperation = 'lighter';
+
+                drawConstellationGeometry(palette);
+                drawActivePointerField(palette);
+
+                for (let i = 0; i < particles.length; i++) {
+                    particles[i].update(wells);
+                    particles[i].draw(ctx);
+                }
+
+                handleHarmonicCollisions();
+
+                // Reset composite mode
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            // =========================================================================
+            // 5. POINTER, TOUCH & UI CONTROL EVENT LISTENERS
+            // =========================================================================
+            function setupInteractions() {
+                // Mouse Events
+                canvas.addEventListener('mousedown', (e) => {
+                    state.pointer.active = true;
+                    state.pointer.x = e.clientX;
+                    state.pointer.y = e.clientY;
+                    state.pointer.isRightClick = (e.button === 2);
+                    hideGestureHint();
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    state.pointer.x = e.clientX;
+                    state.pointer.y = e.clientY;
+                });
+
+                window.addEventListener('mouseup', () => {
+                    state.pointer.active = false;
+                    state.pointer.isRightClick = false;
+                });
+
+                canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+                // Double-Click to spawn geometric constellations
+                canvas.addEventListener('dblclick', (e) => {
+                    spawnConstellation(e.clientX, e.clientY);
+                    hideGestureHint();
+                });
+
+                // Touch Events (with double-tap detection for mobile/tablet)
+                let lastTapTime = 0;
+                canvas.addEventListener('touchstart', (e) => {
+                    if (e.touches.length > 0) {
+                        const touch = e.touches[0];
+                        state.pointer.active = true;
+                        state.pointer.x = touch.clientX;
+                        state.pointer.y = touch.clientY;
+                        state.pointer.isRightClick = e.touches.length >= 2; // Two-finger touch repels
+
+                        const currentTime = Date.now();
+                        if (currentTime - lastTapTime < 300) {
+                            spawnConstellation(touch.clientX, touch.clientY);
+                        }
+                        lastTapTime = currentTime;
+                        hideGestureHint();
+                    }
+                }, { passive: true });
+
+                canvas.addEventListener('touchmove', (e) => {
+                    if (e.touches.length > 0) {
+                        const touch = e.touches[0];
+                        state.pointer.x = touch.clientX;
+                        state.pointer.y = touch.clientY;
+                    }
+                }, { passive: true });
+
+                window.addEventListener('touchend', () => {
+                    state.pointer.active = false;
+                    state.pointer.isRightClick = false;
+                });
+
+                // Audio Toggle Button
+                const audioBtn = document.getElementById('audio-toggle-btn');
+                const audioIndicator = document.getElementById('audio-status-indicator');
+                const iconSoundOff = document.getElementById('icon-sound-off');
+                const iconSoundOn = document.getElementById('icon-sound-on');
+                const audioLabel = document.getElementById('audio-label');
+
+                audioBtn.addEventListener('click', () => {
+                    const isPlaying = synth.toggleMute();
+                    if (isPlaying) {
+                        audioIndicator.className = 'w-2 h-2 rounded-full bg-emerald-400 audio-active-dot shadow-[0_0_8px_#34d399]';
+                        iconSoundOff.classList.add('hidden');
+                        iconSoundOn.classList.remove('hidden');
+                        audioLabel.textContent = 'Synth Active';
+                        audioLabel.classList.replace('text-slate-200', 'text-white');
+                    } else {
+                        audioIndicator.className = 'w-2 h-2 rounded-full bg-slate-500';
+                        iconSoundOff.classList.remove('hidden');
+                        iconSoundOn.classList.add('hidden');
+                        audioLabel.textContent = 'Synth Muted';
+                        audioLabel.classList.replace('text-white', 'text-slate-200');
+                    }
+                });
+
+                // Purge Wells Button
+                document.getElementById('clear-wells-btn').addEventListener('click', () => {
+                    wells = [];
+                    updateTelemetryLabels();
+                });
+
+                // Mode Buttons (Attract, Repel, Orbit, Vortex)
+                const modeBtns = document.querySelectorAll('.mode-btn');
+                modeBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        modeBtns.forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        state.mode = btn.dataset.mode;
+                    });
+                });
+
+                // Color Palette Buttons
+                const paletteBtns = document.querySelectorAll('.palette-btn');
+                paletteBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        paletteBtns.forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        state.paletteKey = btn.dataset.palette;
+
+                        const palette = PALETTES[state.paletteKey];
+                        document.documentElement.style.setProperty('--accent-color', palette.accent);
+
+                        const brandDot = document.getElementById('brand-dot');
+                        brandDot.style.backgroundColor = palette.accent;
+                        brandDot.style.boxShadow = `0 0 10px ${palette.accent}`;
+
+                        particles.forEach(p => p.updatePalette(palette));
+                    });
+                });
+
+                // Sliders
+                const sliderGravity = document.getElementById('slider-gravity');
+                const valGravity = document.getElementById('val-gravity');
+                sliderGravity.addEventListener('input', (e) => {
+                    state.gravity = parseFloat(e.target.value);
+                    valGravity.textContent = `${state.gravity.toFixed(2)}x`;
+                });
+
+                const sliderCount = document.getElementById('slider-count');
+                const valCount = document.getElementById('val-count');
+                sliderCount.addEventListener('input', (e) => {
+                    state.particleCount = parseInt(e.target.value, 10);
+                    valCount.textContent = state.particleCount;
+                    syncParticleCount(state.particleCount);
+                    updateTelemetryLabels();
+                });
+
+                const sliderTrails = document.getElementById('slider-trails');
+                const valTrails = document.getElementById('val-trails');
+                sliderTrails.addEventListener('input', (e) => {
+                    state.trailFade = parseFloat(e.target.value);
+                    const persistencePct = Math.round((1 - state.trailFade) * 100);
+                    valTrails.textContent = `${persistencePct}%`;
+                });
+
+                // Collapsible Dock Toggle
+                const toggleDockBtn = document.getElementById('toggle-dock-btn');
+                const dockBody = document.getElementById('dock-sliders-body');
+                const dockChevron = document.getElementById('dock-chevron');
+                let dockMinimized = false;
+
+                toggleDockBtn.addEventListener('click', () => {
+                    dockMinimized = !dockMinimized;
+                    if (dockMinimized) {
+                        dockBody.style.maxHeight = '0px';
+                        dockBody.style.opacity = '0';
+                        dockBody.style.marginTop = '0px';
+                        dockChevron.style.transform = 'rotate(180deg)';
+                    } else {
+                        dockBody.style.maxHeight = '240px';
+                        dockBody.style.opacity = '1';
+                        dockChevron.style.transform = 'rotate(0deg)';
+                    }
+                });
+
+                window.addEventListener('resize', resizeCanvas);
+            }
+
+            let hintDismissed = false;
+            function hideGestureHint() {
+                if (hintDismissed) return;
+                hintDismissed = true;
+                const hint = document.getElementById('gesture-hint');
+                if (hint) {
+                    hint.style.opacity = '0';
+                    setTimeout(() => hint.remove(), 800);
+                }
+            }
+
+            // =========================================================================
+            // 6. INITIALIZATION ON WINDOW LOAD
+            // =========================================================================
+            window.addEventListener('load', () => {
+                resizeCanvas();
+                syncParticleCount(state.particleCount);
+                // Seed one welcoming harmonic constellation near center
+                spawnConstellation(state.width * 0.5, state.height * 0.46);
+                setupInteractions();
+                requestAnimationFrame(animate);
+            });
+        })();
+    </script>
+</body>
+</html>
